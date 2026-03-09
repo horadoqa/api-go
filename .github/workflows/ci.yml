@@ -1,0 +1,58 @@
+name: Go CI Pipeline
+
+# Executa em push ou pull request na branch main
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1️⃣ Checkout do código
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # 2️⃣ Configura o ambiente Go
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.25' # mesma versão do seu projeto
+
+      # 3️⃣ Cache de dependências Go
+      - name: Cache Go modules
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
+      # 4️⃣ Instala as dependências
+      - name: Install dependencies
+        run: go mod download
+
+      # 5️⃣ Executa o linter
+      - name: Run linter
+        uses: golangci/golangci-lint-action@v6
+        with:
+          version: v1.59
+          args: --timeout=5m
+
+      # 6️⃣ Executa os testes com cobertura
+      - name: Run tests with coverage
+        run: go test -v -coverprofile=coverage.out ./...
+
+      # 7️⃣ Compila a aplicação (binário Linux estático)
+      - name: Build application
+        run: CGO_ENABLED=0 GOOS=linux go build -o go-api ./cmd/api/main.go
+
+      # 8️⃣ Faz upload do binário como artefato
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-api-binary
+          path: go-api
